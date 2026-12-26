@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  body { font-family: Arial, sans-serif; font-size: 13px; color: #222; margin: 0; }
+  label { display: block; font-weight: bold; margin: 10px 0 4px; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 6px; font-size: 13px; border: 1px solid #bbb; border-radius: 4px; }
+  textarea { height: 300px; font-family: inherit; }
+  .row { display: flex; gap: 12px; }
+  .row > div { flex: 1; }
+  button { margin-top: 12px; padding: 8px 18px; font-size: 13px; background: #1a5fb4; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+  button:disabled { background: #999; }
+  #msg { margin-top: 10px; white-space: pre-line; }
+  .err { color: #b00020; }
+  .hint { color: #666; font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="row">
+    <div><label for="date">Game date</label><input id="date" type="date"></div>
+    <div><label for="opp">Opponent</label><input id="opp" list="opps" placeholder="Pick a date, or type a name"><datalist id="opps"></datalist></div>
+  </div>
+  <label for="text">Transcript</label>
+  <div class="hint">Paste the whole Voice Memos transcript, or the cleaned lines from the AI fallback. Parsing the same date + opponent again replaces that game.</div>
+  <textarea id="text"></textarea>
+  <button id="go" onclick="run()">Parse</button>
+  <div id="msg"></div>
+<script>
+  var schedule = [];
+  function today() { var n = new Date(); return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2); }
+  function fillOpponent() {
+    var day = document.getElementById('date').value, opp = document.getElementById('opp');
+    var games = schedule.filter(function (g) { return g.date === day; });
+    var named = games.filter(function (g) { return !/^tbd$/i.test(g.opp); });
+    var hint = document.getElementById('msg');
+    if (games.length === 1 && named.length === 1) { opp.value = named[0].opp; hint.textContent = ''; }
+    else if (games.length > 1) { opp.value = ''; hint.textContent = games.length + ' games on this date: type which opponent this recording is.'; }
+    else { hint.textContent = games.length ? '' : 'No game on the schedule for this date. Type the opponent.'; }
+  }
+  document.getElementById('date').value = today();
+  document.getElementById('date').addEventListener('change', fillOpponent);
+  google.script.run.withSuccessHandler(function (rows) {
+    schedule = rows || [];
+    var seen = {};
+    document.getElementById('opps').innerHTML = schedule.filter(function (g) {
+      if (/^tbd$/i.test(g.opp) || seen[g.opp]) return false; seen[g.opp] = true; return true;
+    }).map(function (g) { return '<option value="' + g.opp.replace(/"/g, '&quot;') + '">'; }).join('');
+    fillOpponent();
+  }).getScheduleForDialog();
+  function run() {
+    var btn = document.getElementById('go'), msg = document.getElementById('msg');
+    btn.disabled = true; msg.className = ''; msg.textContent = 'Parsing…';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        var parts = Object.keys(r.counts).map(function (k) { return r.counts[k] + ' ' + k; });
+        msg.textContent = 'Saved ' + r.gameId + '\n' + (parts.length ? parts.join(', ') : 'No events found') +
+          '\n' + (r.review ? r.review + ' item(s) in Needs Review — those are not counted until fixed.' : 'Nothing needs review.');
+        btn.disabled = false;
+      })
+      .withFailureHandler(function (e) { msg.className = 'err'; msg.textContent = e.message; btn.disabled = false; })
+      .parseAndStore({ date: document.getElementById('date').value, opponent: document.getElementById('opp').value, text: document.getElementById('text').value });
+  }
+</script>
+</body>
+</html>
