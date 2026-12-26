@@ -4,6 +4,12 @@ A Google Sheets + Apps Script stat tracker and dashboard for the San Marcos Acad
 
 Someone narrates the game into Apple Voice Memos, or types up paper notes. They paste the text into the Sheet, and a parser turns it into stats with no AI needed. Anything the parser isn't sure about goes to a **Needs Review** tab and isn't counted until someone fixes it. A web-app dashboard shows the record, team leaders, per-player stats and the schedule with results. It's restricted to SMA Google accounts.
 
+## Preview
+
+![Dashboard preview with sample data](dashboard-preview.png)
+
+*Sample data with made-up players. The real dashboard is only visible to SMA accounts.*
+
 ## Files
 
 | File | What it is |
